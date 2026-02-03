@@ -1,0 +1,134 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Test Position</title>
+</head>
+<body>
+<!-- Inputs -->
+<input id="measX" />
+<input id="measY" />
+<input id="nominalX" />
+<input id="nominalY" />
+<input id="toleranceValue" />
+<input id="dActual" />
+<input id="dLimit" />
+
+<!-- Displays -->
+<p id="bonusToleranceValue"></p>
+<p id="totalToleranceValue"></p>
+<p id="toleranceDisplay"></p>
+<p id="measuredValue"></p>
+<div id="statusBadge"></div>
+<div id="comparisonDetails"></div>
+
+<script>
+let currentGDT = 'Position';
+let positionFeatureType = 'hole';
+let materialCondition = 'MMC';
+
+function getDecimalPlacesFromInput(id) {
+    const el = document.getElementById(id);
+    if (!el) return 0;
+    const strValue = (el.value || '').toString();
+    if (!strValue.includes('.')) return 0;
+    const decimalPart = strValue.split('.')[1];
+    return decimalPart ? decimalPart.length : 0;
+}
+
+function formatWithDecimalPlaces(value, decimalPlaces) {
+    if (decimalPlaces === 0) return Math.round(value).toString();
+    return Number(value).toFixed(decimalPlaces);
+}
+
+// Minimal calculateResult copied/trimmed from index.html (Position branch + comparison logic)
+function calculateResult() {
+    let result = 0;
+    let decimalPlaces = 0;
+    let bonusTolerance = 0;
+    let bonusDecimalPlaces = 0;
+
+    if (currentGDT === 'Position') {
+        decimalPlaces = Math.max(
+            getDecimalPlacesFromInput('measX'),
+            getDecimalPlacesFromInput('measY'),
+            getDecimalPlacesFromInput('nominalX'),
+            getDecimalPlacesFromInput('nominalY')
+        );
+        const measX = parseFloat(document.getElementById('measX').value || 0);
+        const measY = parseFloat(document.getElementById('measY').value || 0);
+        const nomX = parseFloat(document.getElementById('nominalX').value || 0);
+        const nomY = parseFloat(document.getElementById('nominalY').value || 0);
+        result = 2 * Math.sqrt(Math.pow(measX - nomX, 2) + Math.pow(measY - nomY, 2));
+
+        const dActual = parseFloat(document.getElementById('dActual').value || 0);
+        const dLimit = parseFloat(document.getElementById('dLimit').value || 0);
+
+        bonusTolerance = 0;
+        bonusDecimalPlaces = Math.max(
+            getDecimalPlacesFromInput('dActual'),
+            getDecimalPlacesFromInput('dLimit')
+        );
+
+        if (positionFeatureType === 'hole') {
+            if (materialCondition === 'MMC') {
+                bonusTolerance = dActual - dLimit;
+            } else {
+                bonusTolerance = dLimit - dActual;
+            }
+        } else {
+            if (materialCondition === 'MMC') {
+                bonusTolerance = dLimit - dActual;
+            } else {
+                bonusTolerance = dActual - dLimit;
+            }
+        }
+
+        const bonusToleranceValue = document.getElementById('bonusToleranceValue');
+        const totalToleranceValue = document.getElementById('totalToleranceValue');
+
+        if (bonusToleranceValue) bonusToleranceValue.textContent = formatWithDecimalPlaces(bonusTolerance, bonusDecimalPlaces);
+
+        const toleranceValue = parseFloat(document.getElementById('toleranceValue').value || 0);
+        const totalTolerance = toleranceValue + bonusTolerance;
+
+        if (totalToleranceValue) totalToleranceValue.textContent = formatWithDecimalPlaces(totalTolerance, bonusDecimalPlaces);
+    }
+
+    const toleranceDecimalPlaces = getDecimalPlacesFromInput('toleranceValue');
+    const tolerance = parseFloat(document.getElementById('toleranceValue').value || 0);
+    const finalDecimalPlaces = decimalPlaces;
+
+    const formattedResult = formatWithDecimalPlaces(result, finalDecimalPlaces);
+    const formattedTolerance = formatWithDecimalPlaces(tolerance, toleranceDecimalPlaces > 0 ? toleranceDecimalPlaces : finalDecimalPlaces);
+    const computedTotalTolerance = totalTolerance;
+    const formattedTotalTolerance = formatWithDecimalPlaces(computedTotalTolerance, (bonusDecimalPlaces > 0) ? bonusDecimalPlaces : (toleranceDecimalPlaces > 0 ? toleranceDecimalPlaces : finalDecimalPlaces));
+
+    document.getElementById('measuredValue').textContent = formattedResult + ' มม.';
+    if (currentGDT === 'Position' && typeof bonusTolerance !== 'undefined' && Math.abs(bonusTolerance) > 0) {
+        document.getElementById('toleranceDisplay').textContent = formattedTotalTolerance + ' มม.';
+    } else {
+        document.getElementById('toleranceDisplay').textContent = formattedTolerance + ' มม.';
+    }
+
+    let compareTolerance = tolerance;
+    let compareToleranceText = 'Tolerance';
+    let formattedCompareTolerance = formattedTolerance;
+    if (currentGDT === 'Position') {
+        if (typeof bonusTolerance !== 'undefined' && Math.abs(bonusTolerance) > 0) {
+            const parsed = parseFloat(document.getElementById('totalToleranceValue').textContent || 0);
+            if (!isNaN(parsed)) compareTolerance = parsed;
+            compareToleranceText = 'Total Tolerance';
+            formattedCompareTolerance = document.getElementById('totalToleranceValue').textContent;
+        }
+    }
+
+    const isPassed = result <= compareTolerance;
+    const difference = Math.abs(result - compareTolerance);
+
+    document.getElementById('statusBadge').textContent = isPassed ? 'PASS' : 'FAIL';
+    document.getElementById('comparisonDetails').textContent = 'measured=' + formattedResult + ' compare=' + formattedCompareTolerance + ' diff=' + formatWithDecimalPlaces(difference, finalDecimalPlaces);
+}
+</script>
+</body>
+</html>
